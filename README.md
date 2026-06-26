@@ -1,37 +1,68 @@
+<div align="center">
+
 # PatchGuard
 
-AI-ready regression test generation from your real Git changes.
+**Turn real Git changes into AI-ready regression tests.**
 
-PatchGuard is a small CLI that inspects a repository, reads your Git diff, collects nearby test context, and builds a focused prompt for generating regression tests with an AI coding assistant. It can also call an OpenAI-compatible provider or Ollama, apply generated test files, and run your test suite.
+[![CI](https://github.com/F-Granados/patchguard/actions/workflows/ci.yml/badge.svg)](https://github.com/F-Granados/patchguard/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2f855a.svg)](LICENSE)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D18-1f6feb.svg)](package.json)
+[![Status](https://img.shields.io/badge/status-MVP-f59e0b.svg)](https://github.com/F-Granados/patchguard)
 
-## Why PatchGuard?
+`git diff` -> project context -> AI prompt -> generated tests -> apply files -> verify
 
-AI can write useful tests, but raw diffs usually are not enough context. PatchGuard gives the model the details it needs while helping you control token usage.
+</div>
 
-It can detect:
+---
 
-- Project language and test framework
-- Package manager and manifests
-- Relevant dependencies
-- Changed files
-- Current source content
-- Related existing tests
-- Test command to verify the result
+## Overview
 
-## What It Does
+PatchGuard is a CLI for developers who use AI to write tests. It reads your Git diff, detects project context, finds related tests, and creates a focused prompt for generating regression tests. It can also call an OpenAI-compatible API or a local Ollama model, apply generated test files, and run your test suite.
 
-```txt
-Git diff -> project context -> AI-ready prompt -> generated tests -> apply files -> run tests
+PatchGuard works even without an AI provider: it can still generate the prompt, inspect the project, and run existing tests.
+
+## Why It Exists
+
+AI can write useful tests, but raw diffs usually miss the context that matters. PatchGuard packages that context so the model has a better chance of producing tests that actually fit your repository.
+
+| Problem | PatchGuard Helps By |
+| --- | --- |
+| Raw diffs lack context | Adding source files, related tests, stack hints, and dependencies |
+| AI prompts get too large | Supporting `compact`, `balanced`, `full`, and `--max-chars` |
+| Generated tests may be unsafe to apply | Previewing writes before `--apply` |
+| Tests may not run | Running the detected test command with `verify` |
+| Teams use different providers | Supporting prompt-only, OpenAI-compatible APIs, and Ollama |
+
+## Core Features
+
+- Builds AI-ready prompts from Git diffs
+- Detects language, test framework, package manager, manifests, and test command
+- Finds nearby existing tests for style and mocking patterns
+- Controls prompt size with `--mode` and `--max-chars`
+- Supports OpenAI-compatible APIs and Ollama
+- Applies generated test files from Markdown responses
+- Refuses to write files outside the project
+- Runs tests after applying generated files
+
+## Quick Demo
+
+```bash
+# 1. Inspect the project
+patchguard scan
+
+# 2. Generate a compact prompt from staged changes
+patchguard generate --staged --mode compact --max-chars 12000 --output prompt.md
+
+# 3. Save your AI response as ai-tests.md, then preview file writes
+patchguard apply --file ai-tests.md
+
+# 4. Apply generated tests and run the suite
+patchguard apply --file ai-tests.md --apply --verify
 ```
-
-You can use PatchGuard in two ways:
-
-- Without AI: generate a structured prompt and run existing tests.
-- With AI: send the prompt to OpenAI-compatible APIs or Ollama, then apply and verify generated tests.
 
 ## Installation
 
-From source:
+PatchGuard is currently installed from source.
 
 ```bash
 git clone https://github.com/F-Granados/patchguard.git
@@ -40,49 +71,43 @@ npm install
 npm link
 ```
 
-After `npm link`, use:
+Verify the command:
 
 ```bash
 patchguard help
 ```
 
-NPM package publishing is planned. Until then, install from the repository.
+NPM publishing is planned. Until then, use the GitHub repository installation flow above.
 
-## Quick Start
+## How It Works
 
-Inspect the current project:
-
-```bash
-patchguard scan
+```txt
++----------+    +--------------+    +-----------+    +---------------+
+| Git diff | -> | Repo context | -> | AI prompt | -> | Test response |
++----------+    +--------------+    +-----------+    +---------------+
+                                                            |
+                                                            v
+                                                     +--------------+
+                                                     | Apply + test |
+                                                     +--------------+
 ```
 
-Generate a prompt from staged changes:
+PatchGuard collects:
 
-```bash
-patchguard generate --staged --output prompt.md
-```
-
-Generate a smaller prompt to save tokens:
-
-```bash
-patchguard generate --staged --mode compact --max-chars 12000 --output prompt.md
-```
-
-Run the detected test command:
-
-```bash
-patchguard verify
-```
+- Changed files from Git
+- Current source content
+- Related test files
+- Package and dependency hints
+- Detected test command
+- Prompt rules for mocks, edge cases, and regression coverage
 
 ## Prompt Modes
 
-PatchGuard supports three prompt sizes:
-
-| Mode | Use Case |
-| --- | --- |
-| `compact` | Lowest token usage, best for small changes |
-| `balanced` | Default mode, good for most work |
-| `full` | More context for risky or complex changes |
+| Mode | Best For | Token Usage |
+| --- | --- | --- |
+| `compact` | Small changes, low-cost provider calls | Lowest |
+| `balanced` | Everyday usage | Medium |
+| `full` | Risky changes or complex modules | Highest |
 
 Examples:
 
@@ -90,48 +115,32 @@ Examples:
 patchguard generate --staged --mode compact
 patchguard generate --staged --mode balanced
 patchguard generate --staged --mode full
-patchguard generate --staged --max-chars 12000
+patchguard generate --staged --mode compact --max-chars 12000
 ```
 
-## Common Commands
+## Commands
 
-Generate from unstaged changes:
+### Generate Prompts
 
 ```bash
 patchguard generate
-```
-
-Generate from staged changes:
-
-```bash
 patchguard generate --staged
-```
-
-Include new untracked files:
-
-```bash
 patchguard generate --untracked
-```
-
-Include unstaged, staged, and untracked changes:
-
-```bash
 patchguard generate --all
-```
-
-Generate from a branch comparison:
-
-```bash
 patchguard generate --branch main
+patchguard generate --file changes.diff
+patchguard generate --staged --output prompt.md
 ```
 
-Use a saved diff:
+### Inspect And Verify
 
 ```bash
-patchguard generate --file changes.diff
+patchguard scan
+patchguard verify
+patchguard verify --test-command "npm test"
 ```
 
-## Using AI Providers
+### Ask An AI Provider
 
 OpenAI-compatible provider:
 
@@ -163,9 +172,9 @@ Low-token provider call:
 patchguard ask --staged --mode compact --max-chars 12000 --model your_model
 ```
 
-## Applying Generated Tests
+### Apply Generated Tests
 
-PatchGuard expects AI responses to include generated files in this format:
+PatchGuard expects AI responses to include generated files like this:
 
 ````md
 FILE: test/example.test.js
@@ -174,19 +183,19 @@ import test from "node:test";
 ```
 ````
 
-Preview generated file writes:
+Preview writes:
 
 ```bash
 patchguard apply --file ai-tests.md
 ```
 
-Apply generated files:
+Apply writes:
 
 ```bash
 patchguard apply --file ai-tests.md --apply
 ```
 
-Apply and run tests:
+Apply and verify:
 
 ```bash
 patchguard apply --file ai-tests.md --apply --verify
@@ -198,48 +207,57 @@ Call a provider, apply, and verify in one flow:
 patchguard ask --staged --model your_model --apply --verify
 ```
 
-## Safety
+## Example Workflows
 
-PatchGuard is intentionally conservative:
-
-- It does not require an AI provider to generate prompts.
-- It refuses to write files outside the current project.
-- It previews writes unless `--apply` is provided.
-- It can run the detected test command after applying generated tests.
-- It supports hard prompt limits with `--max-chars`.
-
-## Supported Project Detection
-
-Current detection includes:
-
-- JavaScript / TypeScript via `package.json`
-- Python via `pyproject.toml` or `requirements.txt`
-- Java via Maven or Gradle
-- Go via `go.mod`
-- Rust via `Cargo.toml`
-
-More framework-specific detection is planned.
-
-## Example Workflow
+### Prompt-Only Workflow
 
 ```bash
 git add src/auth.js
 patchguard generate --staged --mode compact --output prompt.md
 ```
 
-Paste `prompt.md` into your AI assistant, save the response as `ai-tests.md`, then run:
+Paste `prompt.md` into your AI assistant, save the answer as `ai-tests.md`, then run:
 
 ```bash
 patchguard apply --file ai-tests.md
 patchguard apply --file ai-tests.md --apply --verify
 ```
 
-Or call your configured provider directly:
+### Provider Workflow
 
 ```bash
 patchguard ask --staged --mode compact --model your_model --output ai-tests.md
 patchguard apply --file ai-tests.md --apply --verify
 ```
+
+### Local Ollama Workflow
+
+```bash
+patchguard ask --staged --provider ollama --model llama3.1 --output ai-tests.md
+patchguard apply --file ai-tests.md --apply --verify
+```
+
+## Safety Model
+
+PatchGuard is designed to be conservative:
+
+- Prompt generation does not require an AI provider.
+- File writes are previewed unless `--apply` is explicitly used.
+- Generated files cannot be written outside the current project.
+- Test execution is explicit through `verify` or `--verify`.
+- Prompt size can be capped with `--max-chars`.
+
+## Supported Detection
+
+| Ecosystem | Detection |
+| --- | --- |
+| JavaScript / TypeScript | `package.json` |
+| Python | `pyproject.toml`, `requirements.txt` |
+| Java | `pom.xml`, `build.gradle` |
+| Go | `go.mod` |
+| Rust | `Cargo.toml` |
+
+More framework-specific detection is planned.
 
 ## CLI Reference
 
