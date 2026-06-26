@@ -1,0 +1,25 @@
+{
+  "name": "patchguard",
+  "version": "0.1.0",
+  "description": "Generate AI-ready regression test prompts from Git diffs and real project context.",
+  "type": "module",
+  "bin": {
+    "patchguard": "./bin/patchguard.js"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "ai",
+    "testing",
+    "git-diff",
+    "qa",
+    "regression-tests",
+    "developer-tools"
+  ],
+  "author": "",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
+}
